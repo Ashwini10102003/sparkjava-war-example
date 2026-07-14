@@ -1,30 +1,33 @@
 pipeline {
-    // Defines where the automation script will execute
-    agent any 
+    agent any
 
-    // Global settings for the execution flow
     environment {
-       PATH = "/opt/maven/bin:PATH"            // Enables terminal colors
+        PATH = "/opt/maven/bin:${env.PATH}"
+        scannerHome = tool 'Sonarqube-server'
     }
 
-    // Sequence of automation events
     stages {
-        stage("build") {
+
+        stage('Build') {
             steps {
-                sh 'mvn clean deloy'
+                sh 'mvn clean install'
             }
         }
 
-        stage('SonarQube analysis') {
-            environment {
-                ScannerHome = tool 'Sonarqube-server'
-          
-            }
-        }
-
+        stage('SonarQube Analysis') {
             steps {
                 withSonarQubeEnv('Sonarqube-server') {
-
-                sh "${scannerHome}/bin/sonar-scanner"
+                    sh "${scannerHome}/bin/sonar-scanner"
+                }
+            }
         }
+
+        stage('Quality Gate') {
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+    }
 }
